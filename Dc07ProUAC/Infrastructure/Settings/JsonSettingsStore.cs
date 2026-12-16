@@ -12,12 +12,6 @@ public sealed class JsonSettingsStore
     private readonly string _path;
     private readonly SemaphoreSlim _lock = new(1, 1);
 
-    private static readonly JsonSerializerOptions JsonOpts = new()
-    {
-        WriteIndented = true,
-        PropertyNameCaseInsensitive = true
-    };
-
     public JsonSettingsStore(string appFolderName = "Dc07ProUAC")
     {
         var baseDir = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
@@ -36,10 +30,10 @@ public sealed class JsonSettingsStore
             try
             {
                 await using var fs = File.OpenRead(_path);
-                var settings = await JsonSerializer.DeserializeAsync<AppSettings>(fs, JsonOpts, ct);
+                var settings = await JsonSerializer.DeserializeAsync(fs, AppSettingsJsonContext.Default.AppSettings, ct);
                 return settings ?? new AppSettings();
             }
-            catch
+            catch (JsonException)
             {
                 TryBackupCorrupt();
                 return new AppSettings();
@@ -56,7 +50,7 @@ public sealed class JsonSettingsStore
             var tmp = _path + ".tmp";
             await using (var fs = File.Create(tmp))
             {
-                await JsonSerializer.SerializeAsync(fs, settings, JsonOpts, ct);
+                await JsonSerializer.SerializeAsync(fs, settings, AppSettingsJsonContext.Default.AppSettings, ct);
                 await fs.FlushAsync(ct);
             }
 
