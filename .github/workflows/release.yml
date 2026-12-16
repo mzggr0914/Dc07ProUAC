@@ -11,10 +11,6 @@ on:
         description: "Release tag (e.g. v1.1.0)"
         required: true
         type: string
-      rebuild_tag:
-        description: "Build the existing tag and upload workflow artifacts only"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -52,8 +48,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.rebuild_tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -101,7 +95,6 @@ jobs:
 
   release:
     name: Create GitHub Release
-    if: ${{ !inputs.rebuild_tag }}
     needs: build
     runs-on: ubuntu-24.04
 

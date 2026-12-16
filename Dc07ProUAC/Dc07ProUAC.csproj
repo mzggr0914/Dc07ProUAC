@@ -4,7 +4,7 @@
         <TargetFramework>net11.0</TargetFramework>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <ApplicationIcon>icon.ico</ApplicationIcon>
-        <Version>1.2.0</Version>
+        <Version>1.2.1</Version>
         <Nullable>enable</Nullable>
     </PropertyGroup>
     <ItemGroup>
@@ -12,9 +12,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Avalonia" Version="12.2.1" />
-        <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+        <PackageReference Include="Avalonia" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
         <PackageReference Include="FluentAvaloniaUI" Version="3.1.0" />
         <PackageReference Include="FluentIcons.Avalonia.Fluent" Version="2.1.345" />
         <PackageReference Include="HidSharp" Version="2.6.4" />
