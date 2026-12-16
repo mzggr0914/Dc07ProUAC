@@ -11,6 +11,10 @@ on:
         description: "Release tag (e.g. v1.1.0)"
         required: true
         type: string
+      rebuild_tag:
+        description: "Build the existing tag and upload workflow artifacts only"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -48,6 +52,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.rebuild_tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -55,27 +61,35 @@ jobs:
           dotnet-version: "11.0.x"
           dotnet-quality: "ga"
 
-      - name: Publish
+      - name: Install Native AOT prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev
+
+      - name: Publish Native AOT
         run: >
           dotnet publish "${{ env.PROJECT_PATH }}"
           -c Release
           -r ${{ matrix.rid }}
-          --self-contained true
           -o "out/${{ matrix.rid }}"
-          /p:PublishSingleFile=true
-          /p:IncludeNativeLibrariesForSelfExtract=true
+          -p:PublishAot=true
+          -p:TrimmerSingleWarn=false
 
       - name: Pack
         shell: pwsh
         run: |
           $rid = "${{ matrix.rid }}"
-          $zip = "${{ env.APP_NAME }}-${{ env.RELEASE_TAG }}-$rid.zip"
-
-          if (Test-Path $zip) {
-            Remove-Item $zip -Force
+          $zip = "$env:APP_NAME-$env:RELEASE_TAG-$rid.zip"
+          $outDir = "out/$rid"
+          if ($IsWindows) {
+            $files = Get-ChildItem -LiteralPath $outDir | Where-Object Extension -ne '.pdb'
+            Compress-Archive -LiteralPath $files.FullName -DestinationPath $zip
+          } else {
+            # Keep Unix executable permissions and omit native debug symbols.
+            Set-Location -LiteralPath $outDir
+            zip -qr "../../$zip" . -x '*.dbg' '*.pdb' '*.dSYM/*'
           }
-
-          Compress-Archive -Path "out/$rid/*" -DestinationPath $zip
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -87,6 +101,7 @@ jobs:
 
   release:
     name: Create GitHub Release
+    if: ${{ !inputs.rebuild_tag }}
     needs: build
     runs-on: ubuntu-24.04
 
