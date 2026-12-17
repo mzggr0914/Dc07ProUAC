@@ -55,11 +55,24 @@ jobs:
           dotnet-version: "11.0.x"
           dotnet-quality: "ga"
 
-      - name: Install Native AOT prerequisites
+      - name: Locate LLVM for Windows static linking
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $llvm = Join-Path $env:ProgramFiles 'LLVM/bin'
+          if (Test-Path -LiteralPath $llvm) {
+            $env:PATH = "$llvm;$env:PATH"
+            $llvm >> $env:GITHUB_PATH
+          }
+          Get-Command llvm-ar, lld-link, llvm-readobj -ErrorAction Stop
+
+      - name: Install Linux static linking and display prerequisites
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang zlib1g-dev
+          sudo apt-get install -y clang lld zlib1g-dev libfontconfig1-dev libffi-dev \
+            libwayland-dev libx11-dev libxext-dev libxcb1-dev libgl1 libxcursor1 \
+            libxrandr2 libxi6 libxrender1 libxinerama1 xvfb xauth xdotool
 
       - name: Publish Native AOT
         run: >
@@ -70,19 +83,62 @@ jobs:
           -p:PublishAot=true
           -p:TrimmerSingleWarn=false
 
-      - name: Pack
+      - name: Verify standalone executable
+        shell: pwsh
+        run: |
+          $rid = "${{ matrix.rid }}"
+          $outDir = "out/$rid"
+          $name = if ($IsWindows) { "$env:APP_NAME.exe" } else { $env:APP_NAME }
+          $exe = Join-Path $outDir $name
+          $payload = @(Get-ChildItem -LiteralPath $outDir -Force |
+            Where-Object { $_.Extension -notin '.pdb', '.dbg', '.dSYM' })
+          if ($payload.Count -ne 1 -or $payload[0].Name -cne $name -or $payload[0].PSIsContainer) {
+            throw "Expected only $name besides debug symbols. Found: $($payload.Name -join ', ')"
+          }
+
+          if ($IsWindows) {
+            $deps = llvm-readobj --file-headers --coff-imports $exe
+            if ($LASTEXITCODE -ne 0 -or !($deps -match 'IMAGE_FILE_MACHINE_AMD64')) {
+              throw "Invalid Windows x64 executable"
+            }
+          } elseif ($IsLinux) {
+            $format = file -b $exe
+            if ($format -notmatch 'ELF 64-bit.*x86-64') { throw "Unexpected format: $format" }
+            $deps = readelf -d $exe
+          } else {
+            $arch = lipo -archs $exe
+            $expected = if ($rid -eq 'osx-arm64') { 'arm64' } else { 'x86_64' }
+            if ($arch -ne $expected) { throw "Expected $expected, found $arch" }
+            $deps = otool -L $exe
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect native dependencies for $rid" }
+          $external = $deps -match 'libSkiaSharp|libHarfBuzzSharp|av_libglesv2|libAvaloniaNative|VCRUNTIME140'
+          if ($external) { throw "Unexpected dynamic dependencies: $external" }
+
+      - name: Verify Linux window opens
+        if: runner.os == 'Linux'
+        working-directory: out/linux-x64
+        run: |
+          xvfb-run -a bash -euc '
+            ./Dc07ProUAC &
+            app=$!
+            trap "kill $app 2>/dev/null || true" EXIT
+            timeout 20s xdotool search --sync --onlyvisible --name "iBasso DC07Pro UAC Control"
+            kill -0 "$app"
+          '
+
+      - name: Pack single executable
         shell: pwsh
         run: |
           $rid = "${{ matrix.rid }}"
           $zip = "$env:APP_NAME-$env:RELEASE_TAG-$rid.zip"
-          $outDir = "out/$rid"
+          $exe = "out/$rid/$env:APP_NAME"
           if ($IsWindows) {
-            $files = Get-ChildItem -LiteralPath $outDir | Where-Object Extension -ne '.pdb'
-            Compress-Archive -LiteralPath $files.FullName -DestinationPath $zip
+            Compress-Archive -LiteralPath "$exe.exe" -DestinationPath $zip
           } else {
-            # Keep Unix executable permissions and omit native debug symbols.
-            Set-Location -LiteralPath $outDir
-            zip -qr "../../$zip" . -x '*.dbg' '*.pdb' '*.dSYM/*'
+            test -x $exe
+            if ($LASTEXITCODE -ne 0) { throw "$exe is not executable" }
+            zip -qj $zip $exe
           }
 
       - name: Upload artifact
