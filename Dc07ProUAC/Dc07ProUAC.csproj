@@ -4,7 +4,7 @@
         <TargetFramework>net11.0</TargetFramework>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <ApplicationIcon>icon.ico</ApplicationIcon>
-        <Version>1.2.1</Version>
+        <Version>1.2.2</Version>
         <Nullable>enable</Nullable>
     </PropertyGroup>
     <ItemGroup>
@@ -18,5 +18,13 @@
         <PackageReference Include="FluentAvaloniaUI" Version="3.1.0" />
         <PackageReference Include="FluentIcons.Avalonia.Fluent" Version="2.1.345" />
         <PackageReference Include="HidSharp" Version="2.6.4" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(PublishAot)' == 'true'">
+        <PackageReference Include="StaticLink.Avalonia" Version="3.119.4.1" />
+        <PackageReference Include="StaticLink.Avalonia.Native" Version="12.2.2.1"
+                          Condition="'$(RuntimeIdentifier)' == 'osx-x64' Or '$(RuntimeIdentifier)' == 'osx-arm64'" />
+        <!-- Resolve Skia's imported longjmp from the static MSVC runtime. -->
+        <LinkerArg Include="/INCLUDE:longjmp;/NODEFAULTLIB:vcruntime.lib" Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
     </ItemGroup>
 </Project>
