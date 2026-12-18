@@ -43,10 +43,11 @@
 
         <Style Selector="Button.footer">
             <Setter Property="MinWidth" Value="86"/>
+            <Setter Property="Height" Value="32"/>
         </Style>
 
-        <Style Selector="Button.accent">
-            <Setter Property="FontWeight" Value="SemiBold"/>
+        <Style Selector="Button.footer.accent">
+            <Setter Property="BackgroundSizing" Value="OuterBorderEdge"/>
         </Style>
     </Window.Styles>
 

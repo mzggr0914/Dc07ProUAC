@@ -4,7 +4,7 @@
         <TargetFramework>net11.0</TargetFramework>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <ApplicationIcon>icon.ico</ApplicationIcon>
-        <Version>1.2.2</Version>
+        <Version>1.2.3</Version>
         <Nullable>enable</Nullable>
     </PropertyGroup>
     <ItemGroup>
